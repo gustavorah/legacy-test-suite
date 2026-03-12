@@ -1,0 +1,29 @@
+{
+    "name": "seu-vendor/legacy-test-suite",
+    "description": "CLI tool to manage PHPUnit test suites in legacy PHP systems",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^7.4|^8.0",
+        "phpunit/phpunit": "^9.0|^10.0",
+        "symfony/console": "^5.0|^6.0|^7.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.0|^10.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "LegacyTestSuite\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "LegacyTestSuite\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/legacy-test"
+    ],
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
