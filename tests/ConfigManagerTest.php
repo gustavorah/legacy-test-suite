@@ -198,4 +198,156 @@ class ConfigManagerTest extends TestCase
         $this->assertSame('Teste de persistência', $module['description']);
         $this->assertContains('FooTest', $module['tests']);
     }
+
+    // -------------------------------------------------------------------------
+    // Submodule tests
+    // -------------------------------------------------------------------------
+
+    private function configWithModule(string $moduleName = 'financeiro'): ConfigManager
+    {
+        $config = new ConfigManager($this->tempDir);
+        $config->init();
+        $config->load();
+        $config->addModule($moduleName, [
+            'enabled' => true,
+            'description' => '',
+            'directory' => "tests/{$moduleName}",
+            'tests' => [],
+        ]);
+        return $config;
+    }
+
+    public function testAddSubmodule(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', [
+            'enabled' => true,
+            'description' => 'Relatórios',
+            'directory' => 'tests/financeiro/relatorios',
+            'tests' => [],
+        ]);
+
+        $this->assertTrue($config->hasSubmodule('financeiro', 'relatorios'));
+        $sub = $config->getSubmodule('financeiro', 'relatorios');
+        $this->assertNotNull($sub);
+        $this->assertSame('Relatórios', $sub['description']);
+    }
+
+    public function testAddSubmoduleThrowsIfDuplicate(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => 'tests/financeiro/relatorios', 'tests' => []]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => 'tests/financeiro/relatorios', 'tests' => []]);
+    }
+
+    public function testAddSubmoduleThrowsIfModuleNotExists(): void
+    {
+        $config = new ConfigManager($this->tempDir);
+        $config->init();
+        $config->load();
+
+        $this->expectException(InvalidArgumentException::class);
+        $config->addSubmodule('nao-existe', 'sub', ['enabled' => true, 'description' => '', 'directory' => '', 'tests' => []]);
+    }
+
+    public function testRemoveSubmodule(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => '', 'tests' => []]);
+
+        $config->removeSubmodule('financeiro', 'relatorios');
+        $this->assertFalse($config->hasSubmodule('financeiro', 'relatorios'));
+    }
+
+    public function testRemoveSubmoduleThrowsIfNotExists(): void
+    {
+        $config = $this->configWithModule();
+
+        $this->expectException(InvalidArgumentException::class);
+        $config->removeSubmodule('financeiro', 'nao-existe');
+    }
+
+    public function testAddTestToSubmodule(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => 'tests/financeiro/relatorios', 'tests' => []]);
+        $config->addTestToSubmodule('financeiro', 'relatorios', 'RelatorioMensalTest');
+
+        $sub = $config->getSubmodule('financeiro', 'relatorios');
+        $this->assertContains('RelatorioMensalTest', $sub['tests']);
+    }
+
+    public function testAddTestToSubmoduleThrowsIfDuplicate(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => '', 'tests' => []]);
+        $config->addTestToSubmodule('financeiro', 'relatorios', 'RelatorioMensalTest');
+
+        $this->expectException(InvalidArgumentException::class);
+        $config->addTestToSubmodule('financeiro', 'relatorios', 'RelatorioMensalTest');
+    }
+
+    public function testRemoveTestFromSubmodule(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => '', 'tests' => []]);
+        $config->addTestToSubmodule('financeiro', 'relatorios', 'RelatorioMensalTest');
+        $config->removeTestFromSubmodule('financeiro', 'relatorios', 'RelatorioMensalTest');
+
+        $sub = $config->getSubmodule('financeiro', 'relatorios');
+        $this->assertNotContains('RelatorioMensalTest', $sub['tests']);
+    }
+
+    public function testEnableDisableSubmodule(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => '', 'tests' => []]);
+
+        $config->disableSubmodule('financeiro', 'relatorios');
+        $sub = $config->getSubmodule('financeiro', 'relatorios');
+        $this->assertFalse($sub['enabled']);
+
+        $config->enableSubmodule('financeiro', 'relatorios');
+        $sub = $config->getSubmodule('financeiro', 'relatorios');
+        $this->assertTrue($sub['enabled']);
+    }
+
+    public function testGetEnabledSuitesIncludesEnabledSubmodules(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => 'tests/financeiro/relatorios', 'tests' => []]);
+        $config->addSubmodule('financeiro', 'auditoria', ['enabled' => false, 'description' => '', 'directory' => 'tests/financeiro/auditoria', 'tests' => []]);
+
+        $suites = $config->getEnabledSuites();
+
+        $this->assertArrayHasKey('financeiro', $suites);
+        $this->assertArrayHasKey('financeiro/relatorios', $suites);
+        $this->assertArrayNotHasKey('financeiro/auditoria', $suites);
+    }
+
+    public function testGetEnabledSuitesExcludesDisabledModule(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => '', 'tests' => []]);
+        $config->disableModule('financeiro');
+
+        $suites = $config->getEnabledSuites();
+
+        $this->assertEmpty($suites);
+    }
+
+    public function testGetSuitesForModuleIncludesEnabledSubmodules(): void
+    {
+        $config = $this->configWithModule();
+        $config->addSubmodule('financeiro', 'relatorios', ['enabled' => true, 'description' => '', 'directory' => 'tests/financeiro/relatorios', 'tests' => []]);
+        $config->addSubmodule('financeiro', 'auditoria', ['enabled' => false, 'description' => '', 'directory' => '', 'tests' => []]);
+
+        $suites = $config->getSuitesForModule('financeiro');
+
+        $this->assertArrayHasKey('financeiro', $suites);
+        $this->assertArrayHasKey('financeiro/relatorios', $suites);
+        $this->assertArrayNotHasKey('financeiro/auditoria', $suites);
+    }
 }

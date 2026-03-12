@@ -16,20 +16,20 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 class RemoveCommand extends Command
 {
     protected static $defaultName = 'remove';
-    protected static $defaultDescription = 'Remove a test class from a module';
+    protected static $defaultDescription = 'Remove a test class from a module or submodule';
 
     protected function configure(): void
     {
         $this->setName('remove')
-            ->setDescription('Remove a test class from a module')
-            ->addArgument('module', InputArgument::REQUIRED, 'Module name')
+            ->setDescription('Remove a test class from a module or submodule')
+            ->addArgument('target', InputArgument::REQUIRED, 'Module name or "module/submodule"')
             ->addArgument('test', InputArgument::REQUIRED, 'Test class name (without .php extension)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $moduleName = (string) $input->getArgument('module');
+        $target = (string) $input->getArgument('target');
         $testName = (string) $input->getArgument('test');
         $config = new ConfigManager();
 
@@ -40,14 +40,20 @@ class RemoveCommand extends Command
             return Command::FAILURE;
         }
 
-        if (!$config->hasModule($moduleName)) {
-            $io->error("Module '{$moduleName}' does not exist.");
-            return Command::FAILURE;
-        }
-
         try {
-            $config->removeTest($moduleName, $testName);
-            $io->success("Test '{$testName}' removed from module '{$moduleName}'.");
+            if (strpos($target, '/') !== false) {
+                [$moduleName, $subName] = explode('/', $target, 2);
+                $config->removeTestFromSubmodule($moduleName, $subName, $testName);
+                $io->success("Test '{$testName}' removed from submodule '{$target}'.");
+            } else {
+                if (!$config->hasModule($target)) {
+                    $io->error("Module '{$target}' does not exist.");
+                    return Command::FAILURE;
+                }
+                $config->removeTest($target, $testName);
+                $io->success("Test '{$testName}' removed from module '{$target}'.");
+            }
+
             return Command::SUCCESS;
         } catch (InvalidArgumentException $e) {
             $io->error($e->getMessage());

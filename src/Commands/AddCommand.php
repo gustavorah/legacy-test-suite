@@ -16,20 +16,20 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 class AddCommand extends Command
 {
     protected static $defaultName = 'add';
-    protected static $defaultDescription = 'Add a test class to a module';
+    protected static $defaultDescription = 'Add a test class to a module or submodule';
 
     protected function configure(): void
     {
         $this->setName('add')
-            ->setDescription('Add a test class to a module')
-            ->addArgument('module', InputArgument::REQUIRED, 'Module name')
+            ->setDescription('Add a test class to a module or submodule')
+            ->addArgument('target', InputArgument::REQUIRED, 'Module name or "module/submodule"')
             ->addArgument('test', InputArgument::REQUIRED, 'Test class name (without .php extension)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $moduleName = (string) $input->getArgument('module');
+        $target = (string) $input->getArgument('target');
         $testName = (string) $input->getArgument('test');
         $config = new ConfigManager();
 
@@ -40,14 +40,20 @@ class AddCommand extends Command
             return Command::FAILURE;
         }
 
-        if (!$config->hasModule($moduleName)) {
-            $io->error("Module '{$moduleName}' does not exist. Create it first with 'module:add'.");
-            return Command::FAILURE;
-        }
-
         try {
-            $config->addTest($moduleName, $testName);
-            $io->success("Test '{$testName}' added to module '{$moduleName}'.");
+            if (strpos($target, '/') !== false) {
+                [$moduleName, $subName] = explode('/', $target, 2);
+                $config->addTestToSubmodule($moduleName, $subName, $testName);
+                $io->success("Test '{$testName}' added to submodule '{$target}'.");
+            } else {
+                if (!$config->hasModule($target)) {
+                    $io->error("Module '{$target}' does not exist. Create it first with 'module:add'.");
+                    return Command::FAILURE;
+                }
+                $config->addTest($target, $testName);
+                $io->success("Test '{$testName}' added to module '{$target}'.");
+            }
+
             return Command::SUCCESS;
         } catch (InvalidArgumentException $e) {
             $io->error($e->getMessage());

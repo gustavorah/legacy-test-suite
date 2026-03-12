@@ -18,24 +18,24 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 class RunCommand extends Command
 {
     protected static $defaultName = 'run';
-    protected static $defaultDescription = 'Run PHPUnit tests for a module or all enabled modules';
+    protected static $defaultDescription = 'Run PHPUnit tests for a module, submodule, or all enabled modules';
 
     protected function configure(): void
     {
         $this->setName('run')
-            ->setDescription('Run PHPUnit tests for a module or all enabled modules')
-            ->addArgument('module', InputArgument::OPTIONAL, 'Module name to run')
-            ->addOption('all', 'a', InputOption::VALUE_NONE, 'Run all enabled modules');
+            ->setDescription('Run PHPUnit tests for a module, submodule, or all enabled modules')
+            ->addArgument('target', InputArgument::OPTIONAL, 'Module name or "module/submodule"')
+            ->addOption('all', 'a', InputOption::VALUE_NONE, 'Run all enabled modules and their enabled submodules');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $moduleName = $input->getArgument('module');
+        $target = $input->getArgument('target');
         $runAll = (bool) $input->getOption('all');
 
-        if ($moduleName === null && !$runAll) {
-            $io->error("Specify a module name or use --all to run all enabled modules.");
+        if ($target === null && !$runAll) {
+            $io->error("Specify a target (module or module/submodule) or use --all.");
             return Command::FAILURE;
         }
 
@@ -53,12 +53,12 @@ class RunCommand extends Command
 
         try {
             if ($runAll) {
-                $io->section('Running all enabled modules');
+                $io->section('Running all enabled modules and submodules');
                 return $runner->runAll($output);
             }
 
-            $io->section("Running module: {$moduleName}");
-            return $runner->runModule((string) $moduleName, $output);
+            $io->section("Running: {$target}");
+            return $runner->runModule((string) $target, $output);
         } catch (RuntimeException $e) {
             $io->error($e->getMessage());
             return Command::FAILURE;

@@ -14,6 +14,10 @@ use LegacyTestSuite\Commands\ModuleRemoveCommand;
 use LegacyTestSuite\Commands\RemoveCommand;
 use LegacyTestSuite\Commands\RunCommand;
 use LegacyTestSuite\Commands\StatusCommand;
+use LegacyTestSuite\Commands\SubmoduleAddCommand;
+use LegacyTestSuite\Commands\SubmoduleDisableCommand;
+use LegacyTestSuite\Commands\SubmoduleEnableCommand;
+use LegacyTestSuite\Commands\SubmoduleRemoveCommand;
 use Symfony\Component\Console\Application;
 
 class LegacyTestSuite
@@ -34,6 +38,10 @@ class LegacyTestSuite
             new ModuleRemoveCommand(),
             new ModuleEnableCommand(),
             new ModuleDisableCommand(),
+            new SubmoduleAddCommand(),
+            new SubmoduleRemoveCommand(),
+            new SubmoduleEnableCommand(),
+            new SubmoduleDisableCommand(),
         ]);
     }
 

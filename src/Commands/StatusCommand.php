@@ -14,12 +14,12 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 class StatusCommand extends Command
 {
     protected static $defaultName = 'status';
-    protected static $defaultDescription = 'Show overall status of modules and tests';
+    protected static $defaultDescription = 'Show overall status of modules, submodules and tests';
 
     protected function configure(): void
     {
         $this->setName('status')
-            ->setDescription('Show overall status of modules and tests');
+            ->setDescription('Show overall status of modules, submodules and tests');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -38,36 +38,59 @@ class StatusCommand extends Command
 
         $modules = $config->getModules();
         $totalModules = count($modules);
-        $enabledCount = 0;
-        $disabledCount = 0;
+        $enabledModules = 0;
+        $disabledModules = 0;
+        $totalSubmodules = 0;
+        $enabledSubmodules = 0;
         $totalTests = 0;
 
         $rows = [];
         foreach ($modules as $name => $module) {
             $enabled = (bool) ($module['enabled'] ?? true);
             $tests = (array) ($module['tests'] ?? []);
+            $submodules = (array) ($module['submodules'] ?? []);
             $testCount = count($tests);
 
             if ($enabled) {
-                $enabledCount++;
+                $enabledModules++;
             } else {
-                $disabledCount++;
+                $disabledModules++;
             }
             $totalTests += $testCount;
 
             $rows[] = [
-                $name,
+                "<options=bold>{$name}</>",
                 $enabled ? '<info>enabled</info>' : '<comment>disabled</comment>',
                 (string) $testCount,
+                (string) count($submodules),
             ];
+
+            foreach ($submodules as $subName => $sub) {
+                $subEnabled = (bool) ($sub['enabled'] ?? true);
+                $subTests = count((array) ($sub['tests'] ?? []));
+                $totalSubmodules++;
+                $totalTests += $subTests;
+                if ($subEnabled) {
+                    $enabledSubmodules++;
+                }
+
+                $rows[] = [
+                    "  └─ {$subName}",
+                    $subEnabled ? '<info>enabled</info>' : '<comment>disabled</comment>',
+                    (string) $subTests,
+                    '',
+                ];
+            }
         }
 
-        $io->table(['Module', 'Status', 'Tests'], $rows);
+        $io->table(['Module / Submodule', 'Status', 'Tests', 'Submodules'], $rows);
 
         $io->definitionList(
             ['Total modules' => (string) $totalModules],
-            ['Enabled' => "<info>{$enabledCount}</info>"],
-            ['Disabled' => "<comment>{$disabledCount}</comment>"],
+            ['Enabled modules' => "<info>{$enabledModules}</info>"],
+            ['Disabled modules' => "<comment>{$disabledModules}</comment>"],
+            ['Total submodules' => (string) $totalSubmodules],
+            ['Enabled submodules' => "<info>{$enabledSubmodules}</info>"],
             ['Total tests' => (string) $totalTests],
             ['Config file' => $config->getConfigFile()],
             ['PHPUnit binary' => $config->getPhpunitBinary()]

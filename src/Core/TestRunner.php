@@ -23,38 +23,46 @@ class TestRunner
     }
 
     /**
-     * Run tests for a specific module.
+     * Run tests for a target expressed as "module" or "module/submodule".
      */
-    public function runModule(string $moduleName, OutputInterface $output): int
+    public function runModule(string $target, OutputInterface $output): int
     {
-        $module = $this->config->getModule($moduleName);
+        if (strpos($target, '/') !== false) {
+            [$moduleName, $subName] = explode('/', $target, 2);
+            $sub = $this->config->getSubmodule($moduleName, $subName);
 
-        if ($module === null) {
-            throw new RuntimeException("Module '{$moduleName}' does not exist.");
+            if ($sub === null) {
+                throw new RuntimeException(
+                    "Submodule '{$subName}' does not exist in module '{$moduleName}'."
+                );
+            }
+
+            return $this->execute([$target => $sub], $output);
         }
 
-        return $this->execute([$moduleName => $module], $output);
+        $suites = $this->config->getSuitesForModule($target);
+        return $this->execute($suites, $output);
     }
 
     /**
-     * Run all enabled modules.
+     * Run all enabled modules and their enabled submodules.
      */
     public function runAll(OutputInterface $output): int
     {
-        $modules = $this->config->getEnabledModules();
+        $suites = $this->config->getEnabledSuites();
 
-        if (empty($modules)) {
+        if (empty($suites)) {
             $output->writeln('<comment>No enabled modules found.</comment>');
             return 0;
         }
 
-        return $this->execute($modules, $output);
+        return $this->execute($suites, $output);
     }
 
     /**
-     * @param array<string, mixed> $modules
+     * @param array<string, mixed> $suites
      */
-    private function execute(array $modules, OutputInterface $output): int
+    private function execute(array $suites, OutputInterface $output): int
     {
         $binary = $this->config->getPhpunitBinary();
         $binaryPath = $this->workingDirectory . DIRECTORY_SEPARATOR . $binary;
@@ -66,7 +74,7 @@ class TestRunner
             );
         }
 
-        $xmlPath = $this->xmlGenerator->generate($modules, $binary);
+        $xmlPath = $this->xmlGenerator->generate($suites, $binary);
         $output->writeln("<info>Generated temporary XML: {$xmlPath}</info>");
 
         $command = sprintf(

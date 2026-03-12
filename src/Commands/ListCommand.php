@@ -14,12 +14,12 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 class ListCommand extends Command
 {
     protected static $defaultName = 'list';
-    protected static $defaultDescription = 'List all modules and their tests';
+    protected static $defaultDescription = 'List all modules, submodules and their tests';
 
     protected function configure(): void
     {
         $this->setName('list')
-            ->setDescription('List all modules and their tests');
+            ->setDescription('List all modules, submodules and their tests');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -47,25 +47,55 @@ class ListCommand extends Command
         foreach ($modules as $name => $module) {
             $enabled = (bool) ($module['enabled'] ?? true);
             $testCount = count((array) ($module['tests'] ?? []));
+            $submodules = (array) ($module['submodules'] ?? []);
+            $subCount = count($submodules);
+
             $rows[] = [
-                $name,
+                "<options=bold>{$name}</>",
                 $enabled ? '<info>✓ enabled</info>' : '<comment>✗ disabled</comment>',
                 (string) $testCount,
+                (string) $subCount,
                 (string) ($module['description'] ?? ''),
                 (string) ($module['directory'] ?? ''),
             ];
+
+            foreach ($submodules as $subName => $sub) {
+                $subEnabled = (bool) ($sub['enabled'] ?? true);
+                $subTestCount = count((array) ($sub['tests'] ?? []));
+                $rows[] = [
+                    "  └─ {$subName}",
+                    $subEnabled ? '<info>✓ enabled</info>' : '<comment>✗ disabled</comment>',
+                    (string) $subTestCount,
+                    '',
+                    (string) ($sub['description'] ?? ''),
+                    (string) ($sub['directory'] ?? ''),
+                ];
+            }
         }
 
-        $io->table(['Module', 'Status', 'Tests', 'Description', 'Directory'], $rows);
+        $io->table(['Module / Submodule', 'Status', 'Tests', 'Submodules', 'Description', 'Directory'], $rows);
 
         foreach ($modules as $name => $module) {
             $tests = (array) ($module['tests'] ?? []);
-            if (empty($tests)) {
-                continue;
+            $submodules = (array) ($module['submodules'] ?? []);
+
+            if (!empty($tests) || !empty($submodules)) {
+                $io->section("Module: {$name}");
             }
-            $io->section("Tests in module: {$name}");
+
             foreach ($tests as $test) {
                 $io->writeln("  • {$test}");
+            }
+
+            foreach ($submodules as $subName => $sub) {
+                $subTests = (array) ($sub['tests'] ?? []);
+                if (empty($subTests)) {
+                    continue;
+                }
+                $io->writeln("  Submodule <options=bold>{$subName}</>");
+                foreach ($subTests as $test) {
+                    $io->writeln("    • {$test}");
+                }
             }
         }
 

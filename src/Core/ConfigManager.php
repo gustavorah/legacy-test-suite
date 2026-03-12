@@ -201,4 +201,169 @@ class ConfigManager
             return (bool) ($module['enabled'] ?? true);
         });
     }
+
+    // -------------------------------------------------------------------------
+    // Submodule methods
+    // -------------------------------------------------------------------------
+
+    public function hasSubmodule(string $moduleName, string $subName): bool
+    {
+        return isset($this->config['modules'][$moduleName]['submodules'][$subName]);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getSubmodule(string $moduleName, string $subName): ?array
+    {
+        return $this->config['modules'][$moduleName]['submodules'][$subName] ?? null;
+    }
+
+    /** @return array<string, mixed> */
+    public function getSubmodules(string $moduleName): array
+    {
+        if (!$this->hasModule($moduleName)) {
+            throw new InvalidArgumentException("Module '{$moduleName}' does not exist.");
+        }
+
+        return (array) ($this->config['modules'][$moduleName]['submodules'] ?? []);
+    }
+
+    /** @param array<string, mixed> $submodule */
+    public function addSubmodule(string $moduleName, string $subName, array $submodule): void
+    {
+        if (!$this->hasModule($moduleName)) {
+            throw new InvalidArgumentException("Module '{$moduleName}' does not exist.");
+        }
+
+        if ($this->hasSubmodule($moduleName, $subName)) {
+            throw new InvalidArgumentException(
+                "Submodule '{$subName}' already exists in module '{$moduleName}'."
+            );
+        }
+
+        $this->config['modules'][$moduleName]['submodules'][$subName] = $submodule;
+        $this->save();
+    }
+
+    public function removeSubmodule(string $moduleName, string $subName): void
+    {
+        if (!$this->hasModule($moduleName)) {
+            throw new InvalidArgumentException("Module '{$moduleName}' does not exist.");
+        }
+
+        if (!$this->hasSubmodule($moduleName, $subName)) {
+            throw new InvalidArgumentException(
+                "Submodule '{$subName}' does not exist in module '{$moduleName}'."
+            );
+        }
+
+        unset($this->config['modules'][$moduleName]['submodules'][$subName]);
+        $this->save();
+    }
+
+    public function enableSubmodule(string $moduleName, string $subName): void
+    {
+        $this->assertSubmoduleExists($moduleName, $subName);
+        $this->config['modules'][$moduleName]['submodules'][$subName]['enabled'] = true;
+        $this->save();
+    }
+
+    public function disableSubmodule(string $moduleName, string $subName): void
+    {
+        $this->assertSubmoduleExists($moduleName, $subName);
+        $this->config['modules'][$moduleName]['submodules'][$subName]['enabled'] = false;
+        $this->save();
+    }
+
+    public function addTestToSubmodule(string $moduleName, string $subName, string $testName): void
+    {
+        $this->assertSubmoduleExists($moduleName, $subName);
+
+        $tests = (array) ($this->config['modules'][$moduleName]['submodules'][$subName]['tests'] ?? []);
+
+        if (in_array($testName, $tests, true)) {
+            throw new InvalidArgumentException(
+                "Test '{$testName}' already exists in submodule '{$moduleName}/{$subName}'."
+            );
+        }
+
+        $this->config['modules'][$moduleName]['submodules'][$subName]['tests'][] = $testName;
+        $this->save();
+    }
+
+    public function removeTestFromSubmodule(string $moduleName, string $subName, string $testName): void
+    {
+        $this->assertSubmoduleExists($moduleName, $subName);
+
+        $tests = (array) ($this->config['modules'][$moduleName]['submodules'][$subName]['tests'] ?? []);
+        $index = array_search($testName, $tests, true);
+
+        if ($index === false) {
+            throw new InvalidArgumentException(
+                "Test '{$testName}' does not exist in submodule '{$moduleName}/{$subName}'."
+            );
+        }
+
+        array_splice($this->config['modules'][$moduleName]['submodules'][$subName]['tests'], (int) $index, 1);
+        $this->save();
+    }
+
+    /**
+     * Returns a flat map of all suites (modules + enabled submodules) for XML generation.
+     * Keys use "module" or "module/submodule" notation.
+     *
+     * @return array<string, mixed>
+     */
+    public function getEnabledSuites(): array
+    {
+        $suites = [];
+
+        foreach ($this->getEnabledModules() as $moduleName => $module) {
+            $suites[(string) $moduleName] = $module;
+
+            foreach ((array) ($module['submodules'] ?? []) as $subName => $sub) {
+                if ((bool) ($sub['enabled'] ?? true)) {
+                    $suites["{$moduleName}/{$subName}"] = $sub;
+                }
+            }
+        }
+
+        return $suites;
+    }
+
+    /**
+     * Returns a flat map for a single module and its enabled submodules.
+     *
+     * @return array<string, mixed>
+     */
+    public function getSuitesForModule(string $moduleName): array
+    {
+        $module = $this->getModule($moduleName);
+
+        if ($module === null) {
+            throw new InvalidArgumentException("Module '{$moduleName}' does not exist.");
+        }
+
+        $suites = [$moduleName => $module];
+
+        foreach ((array) ($module['submodules'] ?? []) as $subName => $sub) {
+            if ((bool) ($sub['enabled'] ?? true)) {
+                $suites["{$moduleName}/{$subName}"] = $sub;
+            }
+        }
+
+        return $suites;
+    }
+
+    private function assertSubmoduleExists(string $moduleName, string $subName): void
+    {
+        if (!$this->hasModule($moduleName)) {
+            throw new InvalidArgumentException("Module '{$moduleName}' does not exist.");
+        }
+
+        if (!$this->hasSubmodule($moduleName, $subName)) {
+            throw new InvalidArgumentException(
+                "Submodule '{$subName}' does not exist in module '{$moduleName}'."
+            );
+        }
+    }
 }
