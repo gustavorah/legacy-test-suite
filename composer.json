@@ -1,5 +1,5 @@
 {
-    "name": "seu-vendor/legacy-test-suite",
+    "name": "gustavorah/legacy-test-suite",
     "description": "CLI tool to manage PHPUnit test suites in legacy PHP systems",
     "type": "library",
     "license": "MIT",
