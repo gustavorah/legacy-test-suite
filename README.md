@@ -7,7 +7,7 @@ CLI tool to manage PHPUnit test suites in legacy PHP systems. Instead of maintai
 ## Installation
 
 ```bash
-composer require --dev seu-vendor/legacy-test-suite
+composer require --dev gustavorah/legacy-test-suite
 ```
 
 ---
@@ -246,7 +246,7 @@ Imagine a legacy e-commerce system where you want to start adding tests incremen
 cd /var/www/legacy-ecommerce
 
 # 2. Install the tool
-composer require --dev seu-vendor/legacy-test-suite
+composer require --dev gustavorah/legacy-test-suite
 
 # 3. Bootstrap
 vendor/bin/legacy-test init
